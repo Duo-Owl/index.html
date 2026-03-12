@@ -1,0 +1,108 @@
+<style>body { margin: 0; padding: 0; overflow: hidden; background: transparent; }</style>
+<div id="vortex-sidebar" onmouseover="this.style.transform='scale(1.03)'; this.style.boxShadow='0 0 25px #00ffff';" onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 0 15px #00ffff';" style="cursor: arrow; box-sizing: border-box; transition: 1.0s cubic-bezier(0.175, 0.885, 0.32, 1.275); font-size: 16px; border: 1px solid #000000; border-radius: 25px; padding: 20px; background: radial-gradient(circle at top left, rgba(10, 61, 98, 0.25), transparent 70%), radial-gradient(circle at bottom right, rgba(10, 61, 98, 0.25), transparent 70%), rgba(0, 0, 0, 0.25); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #ffffff; max-width: 320px; margin: 15px auto; box-shadow: 0 0 15px #00ffff;">
+    
+    <div style="text-align: center; margin-bottom: 20px;">
+        <p onmouseover="this.style.letterSpacing='1.5px';" onmouseout="this.style.letterSpacing='normal';" style="cursor: arrow; transition: 0.4s; color: #ecf0f1; text-shadow: #00ffff 0px 0px 10px, #00ffff 0px 0px 20px, #00ffff 0px 0px 30px; text-align: left; font-size: 18px; font-family: helvetica;"><strong>NEWEST MEMBERS</strong></p>
+    </div>
+    
+    <div id="vortex-members-list">
+        <p style="font-size: 12px; text-align: center; color: #00ffff; padding: 20px;">SCANNING VORTEX...</p>
+    </div>
+</div>
+
+<script>
+// Function to calculate "Time Ago"
+function timeAgo(timestamp) {
+    const now = new Date();
+    const joined = new Date(timestamp * 1000);
+    const diffInSeconds = Math.floor((now - joined) / 1000);
+
+    const intervals = {
+        year: 31536000,
+        month: 2592000,
+        week: 604800,
+        day: 86400,
+        hour: 3600,
+        minute: 60
+    };
+
+    for (let unit in intervals) {
+        const value = Math.floor(diffInSeconds / intervals[unit]);
+        if (value >= 1) {
+            return value + " " + unit + (value > 1 ? "s" : "") + " ago";
+        }
+    }
+    return "Just joined";
+}
+
+async function fetchVortexData() {
+    const clubSlug = 'the-vortex-order';
+    const container = document.getElementById('vortex-members-list');
+
+    try {
+        const clubRes = await fetch(`https://api.chess.com/pub/club/${clubSlug}/members`);
+        const clubData = await clubRes.json();
+
+        const allMembers = [...(clubData.weekly || []), ...(clubData.monthly || []), ...(clubData.all_time || [])];
+        const newestUsernames = allMembers.sort((a, b) => b.joined - a.joined).slice(0, 3);
+
+        container.innerHTML = ''; 
+
+        for (const member of newestUsernames) {
+            const profileRes = await fetch(`https://api.chess.com/pub/player/${member.username}`);
+            const profile = await profileRes.json();
+            
+            const statsRes = await fetch(`https://api.chess.com/pub/player/${member.username}/stats`);
+            const stats = await statsRes.json();
+
+            const ratings = [
+                stats.chess_blitz?.last?.rating || 0,
+                stats.chess_rapid?.last?.rating || 0,
+                stats.chess_bullet?.last?.rating || 0
+            ];
+            const highestRating = Math.max(...ratings) || 'Unrated';
+            const avatar = profile.avatar || 'https://www.chess.com/bundles/web/images/noavatar_l.84a92b24.gif';
+            const relativeTime = timeAgo(member.joined);
+
+            const row = document.createElement('div');
+            row.style.display = 'flex';
+            row.style.alignItems = 'center';
+            row.style.padding = '10px';
+            row.style.marginBottom = '10px';
+            row.style.background = 'rgba(255, 255, 255, 0.03)';
+            row.style.borderRadius = '50px 10px 10px 50px';
+            row.style.border = '1px solid rgba(0, 255, 255, 0.1)';
+            row.style.transition = '0.3s';
+            row.style.position = 'relative';
+            row.style.overflow = 'hidden';
+
+            row.onmouseover = () => { 
+                row.style.background = 'rgba(0, 255, 255, 0.1)'; 
+                row.style.borderColor = '#00ffff';
+            };
+            row.onmouseout = () => { 
+                row.style.background = 'rgba(255, 255, 255, 0.03)'; 
+                row.style.borderColor = 'rgba(0, 255, 255, 0.1)';
+            };
+
+            row.innerHTML = `
+                <div style="position: relative; margin-right: 12px;">
+                    <img src="${avatar}" style="width: 45px; height: 45px; border-radius: 50%; border: 2px solid #00ffff; box-shadow: 0 0 10px rgba(0, 255, 255, 0.5); object-fit: cover;">
+                </div>
+                <div style="flex-grow: 1;">
+                    <a href="https://www.chess.com/member/${member.username}" target="_blank" style="color: #fff; text-decoration: none; font-weight: bold; font-size: 13px; display: block;">
+                        @${member.username}
+                    </a>
+                    <div style="font-size: 10px; color: #00ffff; margin-top: 2px;">★ Rating: ${highestRating}</div>
+                    <div style="font-size: 9px; color: #777; font-style: italic;">Joined ${relativeTime}</div>
+                </div>
+            `;
+            container.appendChild(row);
+        }
+
+    } catch (err) {
+        container.innerHTML = '<p style="color: #ff4444; font-size: 11px; text-align: center;">VORTEX FEED ERROR</p>';
+    }
+}
+fetchVortexData();
+</script>
